@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personal Productivity Hub</title>
+  <meta name="description" content="A simple, offline-friendly productivity hub with Tasks, Calendar, Pomodoro Timer, and Notes. Saves to your browser.">
+  <style>
+    :root{
+      --bg: #0b1020;
+      --bg-soft: #111735;
+      --card: #151c3a;
+      --text: #e7ecff;
+      --muted: #a9b2d1;
+      --accent: #7c9cff;
+      --accent-2: #2de39f;
+      --danger: #ff6b6b;
+      --warn: #ffc857;
+      --ok: #2de39f;
+      --shadow: 0 10px 25px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text); background:
+        radial-gradient(1200px 600px at -10% -20%, #1b2451 0%, transparent 60%),
+        radial-gradient(900px 500px at 110% 0%, #10244e 0%, transparent 60%),
+        linear-gradient(180deg, #0b1020 0%, #0b1020 100%);
+      display:grid; grid-template-columns: 260px 1fr; gap:18px; padding:18px; 
+    }
+    header{
+      grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; 
+      background:var(--bg-soft); border:1px solid rgba(255,255,255,.06); border-radius:var(--radius);
+      padding:14px 16px; box-shadow: var(--shadow);
+    }
+    header .brand{display:flex; gap:12px; align-items:center; font-weight:700; letter-spacing:.3px}
+    header .brand .logo{width:36px; height:36px; border-radius:10px; display:grid; place-items:center; 
+      background:linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%); color:#081226; font-weight:800}
+    header .actions{display:flex; gap:10px; align-items:center}
+    .btn{
+      border:none; border-radius:12px; padding:10px 14px; cursor:pointer; font-weight:600; color:#0b1020;
+      background:var(--accent); box-shadow: var(--shadow); transition:.2s transform ease, .2s opacity ease;
+    }
+    .btn.secondary{background:#2de39f}
+    .btn.ghost{background:transparent; color:var(--text); border:1px solid rgba(255,255,255,.12)}
+    .btn:active{transform:scale(.98)}
+
+    aside{
+      background:var(--bg-soft); border:1px solid rgba(255,255,255,.06); border-radius:var(--radius); box-shadow:var(--shadow);
+      padding:16px; height:calc(100vh - 18px*2 - 64px); position:sticky; top:18px; overflow:auto;
+    }
+    aside h3{margin:4px 0 12px 0; color:var(--muted); font-size:14px; text-transform:uppercase; letter-spacing:.12em}
+    .nav{display:flex; flex-direction:column; gap:8px}
+    .nav button{display:flex; gap:10px; align-items:center; justify-content:flex-start; text-align:left}
+    .nav .icon{width:18px; height:18px; opacity:.85}
+    .nav .active{outline:2px solid rgba(255,255,255,.12); background:#111735}
+
+    main{
+      min-height:100%; display:grid; grid-template-columns:1fr; gap:18px;
+    }
+    section.card{
+      display:none; background:var(--card); border:1px solid rgba(255,255,255,.06); border-radius:var(--radius); 
+      box-shadow:var(--shadow); padding:18px;
+    }
+    section.card.active{display:block}
+    .card h2{margin:0 0 12px 0}
+    .muted{color:var(--muted)}
+    .row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+    .grid{display:grid; gap:12px}
+
+    /* Tasks */
+    .task-form{display:grid; grid-template-columns: 1fr 150px 150px auto; gap:10px; align-items:center; margin-bottom:12px}
+    .task-form input[type=text], .task-form input[type=date], .task-form select{
+      background:#0f1532; color:var(--text); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:10px 12px; outline:none
+    }
+    .task-list{display:grid; gap:8px}
+    .task{display:grid; grid-template-columns: 28px 1fr 140px 120px auto; gap:10px; 
+      align-items:center; background:#10183a; border:1px solid rgba(255,255,255,.06); border-radius:14px; padding:10px}
+    .task .title{font-weight:600}
+    .task .due{font-size:12px; color:var(--muted)}
+    .badge{font-size:12px; padding:4px 8px; border-radius:999px; border:1px solid rgba(255,255,255,.12); width:max-content}
+    .badge.low{background:rgba(45,227,159,.12); color:var(--ok); border-color:rgba(45,227,159,.25)}
+    .badge.med{background:rgba(255,200,87,.12); color:var(--warn); border-color:rgba(255,200,87,.25)}
+    .badge.high{background:rgba(255,107,107,.12); color:var(--danger); border-color:rgba(255,107,107,.25)}
+    .filters{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px}
+    .pill{padding:8px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background:transparent; color:var(--text); cursor:pointer}
+    .pill.active{background:#111735}
+    .search{flex:1}
+    .search input{width:100%; background:#0f1532; color:var(--text); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:10px 12px}
+    .task button.icon-btn{background:transparent; border:1px solid rgba(255,255,255,.12); color:var(--text); border-radius:10px; padding:6px 8px; cursor:pointer}
+    .empty{border:1px dashed rgba(255,255,255,.15); border-radius:14px; padding:18px; text-align:center; color:var(--muted)}
+
+    /* Calendar */
+    .calendar{display:grid; gap:12px}
+    .cal-header{display:flex; justify-content:space-between; align-items:center}
+    .cal-grid{display:grid; grid-template-columns: repeat(7, 1fr); gap:8px}
+    .cal-cell{background:#10183a; border:1px solid rgba(255,255,255,.06); border-radius:12px; padding:10px; min-height:80px; position:relative}
+    .cal-cell .num{font-weight:700}
+    .cal-cell .dots{position:absolute; bottom:8px; left:8px; display:flex; gap:4px}
+    .dot{width:6px; height:6px; border-radius:50%; background:var(--accent)}
+
+    /* Timer */
+    .timer-wrap{display:grid; place-items:center; gap:16px}
+    .timer-controls{display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+    .time-display{font-size:48px; font-weight:800; letter-spacing:.04em}
+    .ring{width:220px; height:220px}
+
+    /* Notes */
+    .notes textarea{width:100%; min-height:320px; background:#0f1532; color:var(--text); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:12px}
+
+    /* Responsive */
+    @media (max-width: 900px){
+      body{grid-template-columns: 1fr}
+      aside{position:static; height:auto}
+      .task{grid-template-columns: 28px 1fr 120px 100px auto}
+      .task-form{grid-template-columns: 1fr 1fr 1fr auto}
+    }
+    @media (max-width: 560px){
+      header{flex-direction:column; align-items:flex-start; gap:10px}
+      .task{grid-template-columns: 28px 1fr auto}
+      .task .due, .task .priority{display:none}
+      .task-form{grid-template-columns: 1fr}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">PH</div>
+      <div>
+        <div>Productivity Hub</div>
+        <div class="muted" style="font-size:12px">Tasks · Calendar · Pomodoro · Notes (saved on this device)</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="exportBtn" class="btn ghost" title="Download your data as JSON">Export</button>
+      <button id="importBtn" class="btn ghost" title="Import data from JSON">Import</button>
+      <input id="importFile" type="file" accept="application/json" style="display:none" />
+      <button id="clearBtn" class="btn" title="Clear all data (tasks & notes)">Reset</button>
+    </div>
+  </header>
+
+  <aside>
+    <h3>Menu</h3>
+    <div class="nav">
+      <button class="btn ghost active" data-target="tasks"><svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 12v7a2 2 0 0 1-2 2H5l-4 4V5a2 2 0 0 1 2-2h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Tasks</button>
+      <button class="btn ghost" data-target="calendar"><svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M16 2v4M8 2v4M3 10h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Calendar</button>
+      <button class="btn ghost" data-target="timer"><svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="13" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 13V8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 2h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Pomodoro</button>
+      <button class="btn ghost" data-target="notes"><svg class="icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 15v4a2 2 0 0 1-2 2H5l-4 4V5a2 2 0 0 1 2-2h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17 3a2.828 2.828 0 1 1 4 4L13 15l-5 1 1-5 8-8z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Notes</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- TASKS -->
+    <section id="tasks" class="card active" aria-labelledby="tasks-title">
+      <h2 id="tasks-title">Tasks</h2>
+      <form class="task-form" id="taskForm">
+        <input id="taskTitle" type="text" placeholder="Task title (e.g., Finish math assignment)" required />
+        <input id="taskDue" type="date" />
+        <select id="taskPriority" aria-label="Priority">
+          <option value="low">Low</option>
+          <option value="med" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <div class="filters">
+        <button class="pill active" data-filter="all">All</button>
+        <button class="pill" data-filter="today">Today</button>
+        <button class="pill" data-filter="upcoming">Upcoming</button>
+        <button class="pill" data-filter="overdue">Overdue</button>
+        <button class="pill" data-filter="done">Done</button>
+        <div class="search"><input id="searchInput" type="search" placeholder="Search tasks (press / to focus)"/></div>
+      </div>
+      <div id="taskList" class="task-list" role="list"></div>
+      <div id="emptyTasks" class="empty" style="display:none">No tasks yet. Add one above ✨</div>
+    </section>
+
+    <!-- CALENDAR -->
+    <section id="calendar" class="card" aria-labelledby="calendar-title">
+      <div class="calendar">
+        <div class="cal-header">
+          <h2 id="calendar-title">Calendar</h2>
+          <div class="row">
+            <button class="btn ghost" id="prevMonth">◀</button>
+            <div id="monthLabel" class="muted" style="font-weight:700"></div>
+            <button class="btn ghost" id="nextMonth">▶</button>
+          </div>
+        </div>
+        <div class="muted">Click a day to view tasks due then.</div>
+        <div class="cal-grid" id="calWeekdays"></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+    </section>
+
+    <!-- TIMER -->
+    <section id="timer" class="card" aria-labelledby="timer-title">
+      <h2 id="timer-title">Pomodoro Timer</h2>
+      <div class="timer-wrap">
+        <svg class="ring" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="54" stroke="#1b285a" stroke-width="10" fill="none"/>
+          <circle id="progressCircle" cx="60" cy="60" r="54" stroke="url(#grad)" stroke-width="10" stroke-linecap="round" fill="none"
+                  stroke-dasharray="339.292" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
+          <defs>
+            <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="var(--accent)"/>
+              <stop offset="100%" stop-color="var(--accent-2)"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="time-display" id="timeDisplay">25:00</div>
+        <div class="timer-controls">
+          <button class="btn" id="startPause">Start</button>
+          <button class="btn ghost" id="resetBtn">Reset</button>
+          <button class="btn secondary" data-preset="25">Pomodoro 25</button>
+          <button class="btn secondary" data-preset="5">Short 5</button>
+          <button class="btn secondary" data-preset="15">Long 15</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- NOTES -->
+    <section id="notes" class="card" aria-labelledby="notes-title">
+      <h2 id="notes-title">Notes</h2>
+      <div class="notes">
+        <textarea id="notesArea" placeholder="Type anything… it autosaves."></textarea>
+        <div class="muted" id="saveHint">Not saved yet</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+  (function(){
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+    const store = {
+      set(key, val){ localStorage.setItem(key, JSON.stringify(val)); },
+      get(key, fallback){ try{ return JSON.parse(localStorage.getItem(key)) ?? fallback }catch{ return fallback } },
+      del(key){ localStorage.removeItem(key) }
+    };
+
+    // ---- Navigation ----
+    $$('.nav .btn').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        $$('.nav .btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.target;
+        $$('#main section'); // noop, for readability
+        $$('.card').forEach(s=>s.classList.remove('active'));
+        $('#' + target).classList.add('active');
+      });
+    });
+
+    // ---- Export/Import/Reset ----
+    const exportBtn = $('#exportBtn');
+    const importBtn = $('#importBtn');
+    const importFile = $('#importFile');
+    const clearBtn = $('#clearBtn');
+
+    exportBtn.addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify({
+        tasks: store.get('pp_tasks', []),
+        notes: store.get('pp_notes', '')
+      }, null, 2)], { type:'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'productivity-hub-data.json'; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    importBtn.addEventListener('click', ()=> importFile.click());
+    importFile.addEventListener('change', e=>{
+      const file = e.target.files[0]; if(!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try{
+          const data = JSON.parse(reader.result);
+          if(Array.isArray(data.tasks)) store.set('pp_tasks', data.tasks);
+          if(typeof data.notes === 'string') store.set('pp_notes', data.notes);
+          renderTasks();
+          renderCalendar(currentMonth, currentYear);
+          notesArea.value = store.get('pp_notes','');
+          saveHint.textContent = 'Imported ✓';
+        }catch(err){ alert('Invalid JSON file.') }
+      };
+      reader.readAsText(file);
+      importFile.value = '';
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      if(confirm('This will delete ALL tasks and notes saved in this browser. Continue?')){
+        store.del('pp_tasks'); store.del('pp_notes');
+        renderTasks(); renderCalendar(currentMonth, currentYear);
+        notesArea.value = ''; saveHint.textContent = 'Cleared.';
+      }
+    });
+
+    // ---- Tasks ----
+    const taskForm = $('#taskForm');
+    const taskTitle = $('#taskTitle');
+    const taskDue = $('#taskDue');
+    const taskPriority = $('#taskPriority');
+    const taskList = $('#taskList');
+    const emptyTasks = $('#emptyTasks');
+    const searchInput = $('#searchInput');
+
+    const uid = () => Math.random().toString(36).slice(2,9);
+
+    function getTasks(){ return store.get('pp_tasks', []) }
+    function setTasks(t){ store.set('pp_tasks', t) }
+
+    function renderTasks(){
+      const tasks = getTasks();
+      const q = searchInput.value.trim().toLowerCase();
+      const activeFilter = $('.pill.active')?.dataset.filter || 'all';
+      const today = new Date(); today.setHours(0,0,0,0);
+
+      const filtered = tasks.filter(t=>{
+        const matches = !q || t.title.toLowerCase().includes(q);
+        if(!matches) return false;
+        if(activeFilter==='done') return !!t.done;
+        const due = t.due ? new Date(t.due) : null; if(due) due.setHours(0,0,0,0);
+        if(activeFilter==='today') return due && +due === +today && !t.done;
+        if(activeFilter==='upcoming') return due && +due > +today && !t.done;
+        if(activeFilter==='overdue') return due && +due < +today && !t.done;
+        return activeFilter==='all';
+      });
+
+      taskList.innerHTML = '';
+      if(filtered.length===0){ emptyTasks.style.display='block'; return } else { emptyTasks.style.display='none' }
+
+      filtered.sort((a,b)=>{
+        const order = {high:0, med:1, low:2};
+        const da = a.due? new Date(a.due).getTime(): Infinity;
+        const db = b.due? new Date(b.due).getTime(): Infinity;
+        if(a.done!==b.done) return a.done?1:-1;
+        if(order[a.priority]!==order[b.priority]) return order[a.priority]-order[b.priority];
+        return da-db;
+      });
+
+      for(const t of filtered){
+        const row = document.createElement('div'); row.className='task'; row.role='listitem';
+        const cb = document.createElement('input'); cb.type='checkbox'; cb.checked=!!t.done; cb.title='Mark complete';
+        cb.addEventListener('change', ()=>{ t.done = cb.checked; updateTask(t) });
+
+        const title = document.createElement('div'); title.className='title'; title.textContent = t.title;
+        if(t.done){ title.style.textDecoration='line-through'; title.style.opacity=.6 }
+
+        const due = document.createElement('div'); due.className='due';
+        due.textContent = t.due? new Date(t.due+'T00:00:00').toLocaleDateString() : 'No date';
+
+        const pr = document.createElement('div'); pr.className='priority';
+        const badge = document.createElement('span'); badge.className = 'badge ' + t.priority; badge.textContent = t.priority.toUpperCase();
+        pr.appendChild(badge);
+
+        const actions = document.createElement('div'); actions.className='row';
+        const edit = document.createElement('button'); edit.className='icon-btn'; edit.title='Edit'; edit.textContent='Edit';
+        edit.addEventListener('click', ()=>{
+          const newTitle = prompt('Edit title', t.title) ?? t.title;
+          const newDue = prompt('Edit due date (YYYY-MM-DD) or leave empty', t.due||'') ?? t.due;
+          const newPr = prompt('Priority: low | med | high', t.priority) ?? t.priority;
+          t.title = newTitle.trim() || t.title; t.due = newDue.trim() || ''; t.priority = ['low','med','high'].includes(newPr)? newPr : t.priority;
+          updateTask(t);
+        });
+        const del = document.createElement('button'); del.className='icon-btn'; del.title='Delete'; del.textContent='Delete';
+        del.addEventListener('click', ()=>{ if(confirm('Delete task?')) removeTask(t.id) });
+        actions.append(edit, del);
+
+        row.append(cb, title, due, pr, actions);
+        taskList.appendChild(row);
+      }
+    }
+
+    function updateTask(task){
+      const tasks = getTasks();
+      const idx = tasks.findIndex(x=>x.id===task.id);
+      if(idx>-1){ tasks[idx]=task; setTasks(tasks); renderTasks(); renderCalendar(currentMonth, currentYear); }
+    }
+    function removeTask(id){ setTasks(getTasks().filter(t=>t.id!==id)); renderTasks(); renderCalendar(currentMonth, currentYear); }
+
+    taskForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const title = taskTitle.value.trim(); if(!title) return;
+      const due = (taskDue.value||'').trim();
+      const priority = taskPriority.value;
+      const tasks = getTasks();
+      tasks.push({ id: uid(), title, due, priority, done:false });
+      setTasks(tasks);
+      taskTitle.value=''; taskDue.value=''; taskPriority.value='med';
+      renderTasks(); renderCalendar(currentMonth, currentYear);
+    });
+
+    $$('.pill').forEach(p=> p.addEventListener('click', ()=>{ $$('.pill').forEach(x=>x.classList.remove('active')); p.classList.add('active'); renderTasks(); }));
+    searchInput.addEventListener('input', renderTasks);
+    window.addEventListener('keydown', (e)=>{ if(e.key === '/'){ e.preventDefault(); searchInput.focus() } });
+
+    // ---- Calendar ----
+    const calGrid = $('#calGrid');
+    const calWeekdays = $('#calWeekdays');
+    const monthLabel = $('#monthLabel');
+    const prevMonthBtn = $('#prevMonth');
+    const nextMonthBtn = $('#nextMonth');
+
+    const weekdays = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    calWeekdays.innerHTML = weekdays.map(w=>`<div class="muted" style="text-align:center">${w}</div>`).join('');
+
+    let today = new Date();
+    let currentMonth = today.getMonth();
+    let currentYear = today.getFullYear();
+
+    function renderCalendar(month, year){
+      const tasks = getTasks();
+      calGrid.innerHTML='';
+      const first = new Date(year, month, 1);
+      const days = new Date(year, month+1, 0).getDate();
+      const startDay = first.getDay();
+      monthLabel.textContent = first.toLocaleString(undefined, { month:'long', year:'numeric' });
+
+      for(let i=0;i<startDay;i++){ const cell = document.createElement('div'); calGrid.appendChild(cell) }
+
+      for(let d=1; d<=days; d++){
+        const cell = document.createElement('button'); cell.className='cal-cell'; cell.type='button';
+        const thisDate = new Date(year, month, d); thisDate.setHours(0,0,0,0);
+        cell.innerHTML = `<div class="num">${d}</div><div class="dots"></div>`;
+
+        const dots = cell.querySelector('.dots');
+        const dueStr = thisDate.toISOString().slice(0,10);
+        const dueCount = tasks.filter(t=> t.due === dueStr && !t.done).length;
+        for(let i=0;i<Math.min(3, dueCount); i++){ const dot = document.createElement('div'); dot.className='dot'; dots.appendChild(dot) }
+        if(dueCount>3){ const more = document.createElement('div'); more.className='muted'; more.style.fontSize='10px'; more.textContent = `+${dueCount-3}`; more.style.position='absolute'; more.style.bottom='6px'; more.style.right='8px'; cell.appendChild(more) }
+
+        if(+thisDate === +new Date().setHours(0,0,0,0)) cell.style.outline = '2px solid rgba(124,156,255,.5)';
+
+        cell.addEventListener('click', ()=>{
+          // Switch to tasks and filter to this date
+          document.querySelector('[data-target="tasks"]').click();
+          $$('.pill').forEach(x=>x.classList.remove('active'));
+          const tempPill = document.querySelector('[data-filter="all"]'); tempPill.classList.add('active');
+          searchInput.value = '';
+          // Add a search filter by date
+          const dd = thisDate.toISOString().slice(0,10);
+          const all = getTasks().filter(t=> t.due === dd);
+          if(all.length===0){ alert('No tasks due on ' + thisDate.toDateString()) }
+          // Highlight by temporarily showing only that date via custom filter
+          const items = getTasks().filter(t=> t.due === dd);
+          taskList.innerHTML = '';
+          if(items.length===0){ emptyTasks.style.display='block'; } else { emptyTasks.style.display='none' }
+          items.forEach(t=>{
+            const row = document.createElement('div'); row.className='task';
+            row.innerHTML = `<input type="checkbox" ${t.done?'checked':''} />
+                             <div class="title">${t.title}</div>
+                             <div class="due">${new Date(t.due+'T00:00:00').toLocaleDateString()}</div>
+                             <div class="priority"><span class="badge ${t.priority}">${t.priority.toUpperCase()}</span></div>
+                             <div class="row"><button class="icon-btn">Edit</button><button class="icon-btn">Delete</button></div>`;
+            taskList.appendChild(row);
+          });
+        });
+
+        calGrid.appendChild(cell);
+      }
+    }
+
+    prevMonthBtn.addEventListener('click', ()=>{ currentMonth--; if(currentMonth<0){ currentMonth=11; currentYear-- } renderCalendar(currentMonth, currentYear) });
+    nextMonthBtn.addEventListener('click', ()=>{ currentMonth++; if(currentMonth>11){ currentMonth=0; currentYear++ } renderCalendar(currentMonth, currentYear) });
+
+    // ---- Pomodoro ----
+    const progressCircle = $('#progressCircle');
+    const timeDisplay = $('#timeDisplay');
+    const startPause = $('#startPause');
+    const resetBtn = $('#resetBtn');
+    const presetBtns = $$('[data-preset]');
+
+    const circumference = 2 * Math.PI * 54; // r=54, matches dasharray in SVG
+    let totalSeconds = 25*60; // default 25 min
+    let remaining = totalSeconds;
+    let timerId = null;
+
+    function format(sec){ const m = Math.floor(sec/60).toString().padStart(2,'0'); const s=(sec%60).toString().padStart(2,'0'); return `${m}:${s}` }
+    function draw(){
+      const progress = (totalSeconds - remaining) / totalSeconds;
+      const offset = circumference * (1 - progress);
+      progressCircle.style.strokeDasharray = circumference;
+      progressCircle.style.strokeDashoffset = offset;
+      timeDisplay.textContent = format(remaining);
+      document.title = `${format(remaining)} · Pomodoro`;
+    }
+    function tick(){
+      if(remaining>0){ remaining--; draw() } else { stop(); chime() }
+    }
+    function start(){ if(timerId) return; timerId = setInterval(tick, 1000); startPause.textContent='Pause' }
+    function stop(){ if(timerId){ clearInterval(timerId); timerId=null; startPause.textContent='Start' } }
+    function reset(){ stop(); remaining = totalSeconds; draw() }
+    function setPreset(mins){ totalSeconds = mins*60; remaining = totalSeconds; draw() }
+
+    function chime(){
+      try{
+        const ctx = new (window.AudioContext||window.webkitAudioContext)();
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type='sine'; o.frequency.value=880; o.connect(g); g.connect(ctx.destination);
+        o.start(); g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+        o.stop(ctx.currentTime + 0.6);
+      }catch{}
+      alert('Time\'s up! Take a break.');
+    }
+
+    startPause.addEventListener('click', ()=>{ if(timerId) stop(); else start() });
+    resetBtn.addEventListener('click', reset);
+    presetBtns.forEach(b=> b.addEventListener('click', ()=>{ setPreset(parseInt(b.dataset.preset,10)) }));
+
+    // ---- Notes ----
+    const notesArea = $('#notesArea');
+    const saveHint = $('#saveHint');
+    notesArea.value = store.get('pp_notes', '');
+
+    let saveTimer = null;
+    function saveNotes(){ store.set('pp_notes', notesArea.value); saveHint.textContent = 'Saved ' + new Date().toLocaleTimeString() }
+
+    notesArea.addEventListener('input', ()=>{ saveHint.textContent = 'Typing…'; if(saveTimer) clearTimeout(saveTimer); saveTimer = setTimeout(saveNotes, 500) });
+
+    // Initial render
+    renderTasks();
+    renderCalendar(currentMonth, currentYear);
+    draw();
+  })();
+  </script>
+</body>
+</html>
